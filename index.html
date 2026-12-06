@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Dayline</title>
 <meta name="application-name" content="Dayline">
 <meta name="apple-mobile-web-app-title" content="Dayline">
@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap">
@@ -634,6 +634,17 @@ button,.btn{font-weight:600}
 .ev-layer .ce.c-narrow.s-sm .ce-btn{flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px 6px 10px}
 .ev-layer .ce.c-narrow.s-sm .ce-title{padding-right:26px;flex:none}
 .ev-layer .ce.c-narrow.s-sm .chk{top:6px;bottom:auto;right:6px;transform:none;width:22px;height:22px}
+
+/* iPhone 잘림 방지: 화면 고정 + 내부 스크롤 */
+html,body{height:100%;overflow:hidden}
+.app{height:100dvh;max-height:100dvh}
+@media (min-width:700px){.app{height:min(900px,calc(100dvh - 32px));max-height:calc(100dvh - 32px)}}
+.cdate{height:auto;min-height:48px;overflow:visible;font-size:clamp(1.4rem,6vw,1.9rem);padding-top:12px;padding-bottom:4px;flex-wrap:wrap;row-gap:0}
+/* 메모 상세 */
+.memo-prev{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-size:.85rem;color:var(--muted);font-weight:400}
+.stamps{display:flex;flex-direction:column;gap:2px;font-size:.78rem;color:var(--muted);font-weight:400}
+#memo-body{font-size:16px;width:100%;min-height:120px;resize:vertical;box-sizing:border-box;padding:12px 16px;border-radius:16px;border:1px solid var(--line);background:#0B0B0B;color:var(--ink);font:inherit;line-height:1.5}
+#memo-body:focus{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 
 <div class="app">
@@ -811,9 +822,39 @@ button,.btn{font-weight:600}
       <input type="text" id="edit-tag" maxlength="12" autocomplete="off">
     </div>
     </div>
+    <div class="stamps" id="edit-stamps"></div>
     <div class="actions">
       <button type="button" class="btn danger" id="edit-delete">삭제</button>
       <button type="button" class="btn" id="edit-cancel">취소</button>
+      <button type="submit" class="btn primary">저장</button>
+    </div>
+  </form>
+</div>
+
+<div class="sheet" id="msheet" hidden>
+  <div class="sheet-bg" id="msheet-bg"></div>
+  <form class="sheet-body" id="memo-form" role="dialog" aria-modal="true" aria-labelledby="memo-heading">
+    <h2 id="memo-heading">메모</h2>
+    <div class="field"><label for="memo-title">제목</label><input type="text" id="memo-title" maxlength="200"></div>
+    <div class="field"><label for="memo-body">상세 내용</label><textarea id="memo-body" rows="5" maxlength="5000" placeholder="내용을 입력하세요."></textarea></div>
+    <div class="field">
+      <span class="lbl" id="memo-pri-lbl">우선순위</span>
+      <div class="segs" role="radiogroup" aria-labelledby="memo-pri-lbl">
+        <label class="seg"><input type="radio" name="memo-pri" value="0"><span>None</span></label>
+        <label class="seg"><input type="radio" name="memo-pri" value="1"><span>Low</span></label>
+        <label class="seg"><input type="radio" name="memo-pri" value="2"><span>Medium</span></label>
+        <label class="seg"><input type="radio" name="memo-pri" value="3"><span>High</span></label>
+      </div>
+    </div>
+    <div class="field">
+      <span class="lbl" id="memo-cat-lbl">카테고리</span>
+      <div class="segs" id="memo-cats" role="radiogroup" aria-labelledby="memo-cat-lbl"></div>
+    </div>
+    <div class="field"><label for="memo-tag">태그 (선택)</label><input type="text" id="memo-tag" maxlength="12" autocomplete="off"></div>
+    <div class="stamps" id="memo-stamps"></div>
+    <div class="actions">
+      <button type="button" class="btn danger" id="memo-delete">삭제</button>
+      <button type="button" class="btn" id="memo-cancel">닫기</button>
       <button type="submit" class="btn primary">저장</button>
     </div>
   </form>
@@ -1151,7 +1192,7 @@ const store={
     }else{
       this.mode='local';
     }
-    renderStatus();
+    renderAll();renderStatus();
   },
   readLocal(){
     try{const raw=localStorage.getItem(LS_KEY);const a=raw?JSON.parse(raw):[];return Array.isArray(a)?a:[];}catch(e){return [];}
@@ -1162,13 +1203,13 @@ const store={
     try{
       [A,Au,Fs]=await Promise.all([import(FB_URL('app')),import(FB_URL('auth')),import(FB_URL('firestore'))]);
     }catch(e){
-      this.mode='local';this.note='서버에 연결하지 못했어요 · 이 기기에만 저장됨';renderStatus();return;
+      this.mode='local';this.note='서버에 연결하지 못했어요 · 이 기기에만 저장됨';renderAll();renderStatus();return;
     }
     const app=A.initializeApp(FIREBASE_CONFIG);
     const auth=Au.getAuth(app);
     let fdb;
     try{fdb=Fs.initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:Fs.persistentLocalCache({tabManager:Fs.persistentMultipleTabManager()})});}
-    catch(e){try{fdb=Fs.getFirestore(app);}catch(e2){this.mode='local';this.note='서버에 연결하지 못했어요 · 이 기기에만 저장됨';renderStatus();return;}}
+    catch(e){try{fdb=Fs.getFirestore(app);}catch(e2){this.mode='local';this.note='서버에 연결하지 못했어요 · 이 기기에만 저장됨';renderAll();renderStatus();return;}}
     this.fb={Au,Fs,auth,fdb};
     try{Au.getRedirectResult(auth).catch(function(e){loginError(e);});}catch(e){}
     Au.onAuthStateChanged(auth,user=>{if(user) this.attach(user); else this.detach();});
@@ -1191,7 +1232,7 @@ const store={
     this.unsub=Fs.onSnapshot(col,snap=>{
       this.loaded=true;this.slow=false;clearTimeout(timer);
       this.items=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));
-      renderAll();
+      renderAll();if(window.__afterLoad) window.__afterLoad();
     },err=>{
       clearTimeout(timer);
       this.mode='local';this.col=null;this.loadLocal();
@@ -1580,7 +1621,9 @@ function scrollDay(){
   scrollToRow(document.querySelector('.tt tr[data-hr="'+(hrs.length?hrs[0]:8)+'"]'));
 }
 
+const isLoading=()=>!store.items.length&&(store.mode==='pending'||(store.mode==='db'&&!store.loaded));
 function renderMemos(){
+  if(isLoading()){$('filters').replaceChildren();$('memos').replaceChildren(h('p',{class:'empty',text:'불러오는 중…'}));return;}
   const memos=store.items.filter(i=>i.kind==='memo').sort((a,b)=>String(b.created||'').localeCompare(String(a.created||'')));
   const cats=['전체'];
   ['쇼핑','SNS','영상','글','장소','링크','메모'].forEach(c=>{if(memos.some(m=>m.cat===c)) cats.push(c);});
@@ -1601,13 +1644,14 @@ function renderMemos(){
   const ul=h('ul',{class:'list'});
   for(const m of shown){
     let when='';
-    try{const c=new Date(m.created);if(!isNaN(c)) when='Saved '+dayLabel(c);}catch(e){}
+    try{const c=new Date(m.updated||m.created);if(!isNaN(c)) when=(m.updated?'Edited ':'Saved ')+dayLabel(c);}catch(e){}
     let host=m.url?(detectSite(m.url).host||''):'';
     ul.append(h('li',{class:'memo'+(m.done?' done':'')},
       chk(m),
-      h('button',{type:'button',class:'memo-main',onclick:()=>openEdit(m.id)},
+      h('button',{type:'button',class:'memo-main',onclick:()=>openMemo(m.id)},
         h('span',{class:'tag','data-cat':m.cat||'메모',text:m.cat||'메모'}),
         h('span',{class:'memo-title',text:m.title}),
+        m.body?h('span',{class:'memo-prev',text:m.body}):null,
         (m.pri||m.tag)?h('span',{class:'ce-sub'},priBadge(m.pri),m.tag?h('span',{class:'utag',text:'#'+m.tag}):null):null,
         h('span',{class:'memo-meta',text:[host,when].filter(Boolean).join(' · ')})),
       safeLink(m.url,'열기')));
@@ -1956,7 +2000,7 @@ function renderSearch(){
   };
   const memoItem=m=>{
     const host=m.url?(detectSite(m.url).host||''):'';
-    return h('button',{type:'button',class:'sitem',onclick:()=>openEdit(m.id)},
+    return h('button',{type:'button',class:'sitem',onclick:()=>openMemo(m.id)},
       h('span',{class:'swhen',text:m.cat||'메모'}),
       h('span',{class:'stitle'},...hl(m.title,terms)),
       h('span',{class:'ssub'},[host,m.tag?'#'+m.tag:''].filter(Boolean).join(' · ')));
@@ -2128,9 +2172,57 @@ function openEdit(id){
     $('edit-time').disabled=!it.time;
     for(let i=0;i<7;i++) $('edit-wd-'+i).checked=isRep(it)&&it.repeat.indexOf(i)>=0;
   }
+  stampsInto($('edit-stamps'),it);
   $('edit-delete').textContent='삭제';
   $('sheet').hidden=false;
   $('edit-title').focus();
+}
+const MEMO_CATS=['메모','쇼핑','SNS','영상','글','장소','링크'];
+const fmtStamp=function(iso){
+  const d=new Date(iso);if(!iso||isNaN(d)) return '';
+  return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+};
+function stampsInto(el,it){
+  el.replaceChildren();
+  const a=fmtStamp(it.created),b=fmtStamp(it.updated);
+  el.append(h('span',{text:'작성 '+(a||'-')}),h('span',{text:'마지막 수정 '+(b||'수정 내역 없음')}));
+}
+function openMemo(id){
+  const it=store.items.find(x=>x.id===id);
+  if(!it) return;
+  if(it.kind!=='memo'){openEdit(id);return;}
+  state.editId=id;delArmed=false;lastFocus=document.activeElement;
+  $('memo-title').value=it.title||'';
+  $('memo-body').value=it.body||'';
+  $('memo-tag').value=it.tag||'';
+  document.querySelectorAll('input[name="memo-pri"]').forEach(r=>{r.checked=+r.value===(it.pri||0);});
+  const cats=MEMO_CATS.slice();
+  if(it.cat&&cats.indexOf(it.cat)<0) cats.push(it.cat);
+  const box=$('memo-cats');box.replaceChildren();
+  cats.forEach(c=>box.append(h('label',{class:'seg'},h('input',{type:'radio',name:'memo-cat',value:c,checked:c===(it.cat||'메모')}),h('span',{text:c}))));
+  stampsInto($('memo-stamps'),it);
+  $('memo-delete').textContent='삭제';
+  $('msheet').hidden=false;
+  $('memo-body').focus();
+}
+function closeMemo(){
+  $('msheet').hidden=true;state.editId=null;
+  if(lastFocus&&lastFocus.focus) try{lastFocus.focus();}catch(e){}
+}
+async function saveMemo(){
+  const it=store.items.find(x=>x.id===state.editId);
+  if(!it){closeMemo();return;}
+  const pr=document.querySelector('input[name="memo-pri"]:checked'),ct=document.querySelector('input[name="memo-cat"]:checked');
+  const p={title:$('memo-title').value.trim()||it.title,body:$('memo-body').value.trim()||null,pri:pr?+pr.value:0,
+    cat:ct?ct.value:(it.cat||'메모'),tag:$('memo-tag').value.trim().replace(/^#/,'').slice(0,12)||null,updated:new Date().toISOString()};
+  closeMemo();
+  try{await store.patch(it.id,p);renderAll();}catch(e){toast('저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요.');}
+}
+let memoDelArmed=false;
+async function deleteMemo(){
+  if(!memoDelArmed){memoDelArmed=true;$('memo-delete').textContent='한 번 더 누르면 삭제';return;}
+  const id=state.editId;memoDelArmed=false;closeMemo();
+  try{await store.remove(id);renderAll();}catch(e){toast('삭제하지 못했어요. 잠시 뒤에 다시 시도해 주세요.');}
 }
 function closeEdit(){
   $('sheet').hidden=true;state.editId=null;
@@ -2140,7 +2232,7 @@ async function saveEdit(){
   const it=store.items.find(x=>x.id===state.editId);
   if(!it){closeEdit();return;}
   const title=$('edit-title').value.trim()||it.title;
-  const p={title:title};
+  const p={title:title,updated:new Date().toISOString()};
   if(it.kind==='event'){
     const d=$('edit-date').value;
     if(d) p.date=d;
@@ -2209,6 +2301,10 @@ $('v-score').addEventListener('click',function(){openCharts('score');});
 $('c-close').addEventListener('click',closeCharts);
 $('csheet-bg').addEventListener('click',closeCharts);
 document.querySelectorAll('#c-range .fchip').forEach(function(b){b.addEventListener('click',function(){chartState.range=+b.dataset.r;renderCharts();});});
+$('memo-form').addEventListener('submit',function(e){e.preventDefault();saveMemo();});
+$('memo-cancel').addEventListener('click',closeMemo);
+$('msheet-bg').addEventListener('click',closeMemo);
+$('memo-delete').addEventListener('click',deleteMemo);
 $('edit-form').addEventListener('submit',function(e){e.preventDefault();saveEdit();});
 $('edit-cancel').addEventListener('click',closeEdit);
 $('sheet-bg').addEventListener('click',closeEdit);
@@ -2217,13 +2313,21 @@ $('edit-allday').addEventListener('change',function(){
   $('edit-time').disabled=this.checked;$('edit-end').disabled=this.checked;
   if(!this.checked&&!$('edit-time').value) $('edit-time').value='09:00';
 });
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('qsheet').hidden) closeQ(); else if(!$('csheet').hidden) closeCharts(); else if(!$('sheet').hidden) closeEdit();}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('qsheet').hidden) closeQ(); else if(!$('csheet').hidden) closeCharts(); else if(!$('sheet').hidden) closeEdit(); else if(!$('msheet').hidden) closeMemo();}});
 
 updatePreview();
 renderAll();
 store.init();
-setTimeout(scrollDay,60);
+let userTouched=false,autoDone=false;
+['touchstart','wheel','keydown','mousedown'].forEach(function(ev){$('main').addEventListener(ev,function(){userTouched=true;},{passive:true});});
+function autoScroll(){if(userTouched||state.view!=='cal') return;layoutRail();scrollDay();}
+[60,300,800,1600].forEach(function(t){setTimeout(autoScroll,t);});
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){setTimeout(autoScroll,30);});
+window.addEventListener('load',function(){setTimeout(autoScroll,30);});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&state.view==='cal'&&state.selected===todayKey()&&$('sheet').hidden){userTouched=false;renderAll();setTimeout(autoScroll,50);}});
+window.addEventListener('pageshow',function(){setTimeout(autoScroll,50);});
 let lastMin=-1;
+window.__afterLoad=function(){window.__afterLoad=null;setTimeout(autoScroll,30);};
 setInterval(function(){
   const n=new Date(),k=n.getHours()*60+n.getMinutes();
   if(k===lastMin) return;
